@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Solitaire</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --felt: #0b3d24;
+    --felt-dark: #072a19;
+    --gold: #d9b84a;
+    --ivory: #f4efe4;
+    --muted: #9fc2ab;
+    --card-bg: #fdfcf8;
+    --card-back: repeating-linear-gradient(45deg, #1c4f7c, #1c4f7c 4px, #24618f 4px, #24618f 8px);
+    --red: #b8342b;
+    --black: #23211e;
+    --slot-outline: rgba(255,255,255,.25);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:16px 10px; min-height:100%;
+    display:flex; align-items:center; justify-content:center;
+    background:transparent;
+    font-family:'Inter',system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none;
+  }
+  .wrap{ width:100%; max-width:760px; }
+  h1{
+    font-family:'Playfair Display', serif;
+    color:var(--ivory); text-align:center;
+    font-size:clamp(22px,5vw,30px); margin:0 0 2px;
+  }
+  .subtitle{ text-align:center; color:var(--muted); font-size:13px; margin:0 0 12px; }
+
+  .hud{ display:flex; justify-content:center; gap:18px; margin-bottom:10px; color:var(--ivory); font-size:13px; }
+  .hud .val{ color:var(--gold); font-weight:700; }
+
+  .table{
+    background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.05), transparent 55%), var(--felt);
+    border:6px solid var(--felt-dark);
+    border-radius:16px;
+    padding:16px 12px;
+    box-shadow: 0 16px 34px rgba(0,0,0,.45), inset 0 0 40px rgba(0,0,0,.35);
+    overflow-x:auto;
+  }
+
+  .top-row{ display:flex; justify-content:space-between; gap:8px; margin-bottom:16px; min-width:560px; }
+  .stock-waste{ display:flex; gap:8px; }
+  .foundations{ display:flex; gap:8px; }
+
+  .slot{
+    width:56px; height:78px; border-radius:6px;
+    border:2px dashed var(--slot-outline);
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    cursor:pointer;
+  }
+  .slot .placeholder{ color:rgba(255,255,255,.3); font-size:22px; font-family:'Playfair Display',serif; }
+
+  .card{
+    width:56px; height:78px; border-radius:6px;
+    background: var(--card-bg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-weight:700; font-size:16px;
+    box-shadow: 0 2px 5px rgba(0,0,0,.4);
+    position:absolute; top:0; left:0;
+    cursor:pointer;
+    animation: deal .15s ease;
+  }
+  .card.red{ color: var(--red); }
+  .card.black{ color: var(--black); }
+  .card.facedown{ background: var(--card-back); }
+  .card .suit{ font-size:20px; margin-top:2px; }
+  .card.selected{ box-shadow: 0 0 0 3px var(--gold), 0 2px 5px rgba(0,0,0,.4); transform: translateY(-4px); }
+  @keyframes deal{ from{ transform: translateY(-10px); opacity:0; } to{ transform:none; opacity:1; } }
+
+  .tableau{ display:flex; gap:8px; min-width:560px; }
+  .column{
+    flex:1; min-width:56px;
+    position:relative;
+    min-height:78px;
+  }
+  .column .empty-slot{
+    width:56px; height:78px; border-radius:6px;
+    border:2px dashed var(--slot-outline);
+  }
+  .column .placeholder{ color:rgba(255,255,255,.3); font-size:22px; font-family:'Playfair Display',serif; position:absolute; top:26px; left:20px; }
+
+  .status-line{
+    text-align:center; color:var(--ivory); font-family:'Playfair Display',serif;
+    font-size:16px; margin-top:14px; min-height:22px;
+  }
+
+  .footer{ display:flex; justify-content:center; gap:10px; margin-top:14px; }
+  .reset-btn{
+    background:none; border:1px solid rgba(255,255,255,.25); color:var(--muted);
+    font-family:'Inter',sans-serif; font-size:13px; padding:7px 14px;
+    border-radius:8px; cursor:pointer;
+  }
+  .reset-btn:hover{ color:var(--ivory); border-color:var(--gold); }
+
+  .win-banner{
+    text-align:center; color:var(--gold); font-family:'Playfair Display',serif;
+    font-size:20px; margin-top:10px; display:none;
+  }
+  .win-banner.show{ display:block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Solitaire</h1>
+  <p class="subtitle">click a card to select it, click a pile to move it there</p>
+
+  <div class="hud">
+    <span>Moves: <span class="val" id="moves">0</span></span>
+    <span>Stock left: <span class="val" id="stock-count">24</span></span>
+  </div>
+
+  <div class="table">
+    <div class="top-row">
+      <div class="stock-waste">
+        <div class="slot" id="stock-slot"><span class="placeholder">&#8635;</span></div>
+        <div class="slot" id="waste-slot"><span class="placeholder"></span></div>
+      </div>
+      <div class="foundations" id="foundations"></div>
+    </div>
+    <div class="tableau" id="tableau"></div>
+  </div>
+
+  <div class="win-banner" id="win-banner">You win! Solved in <span id="win-moves"></span> moves.</div>
+
+  <div class="footer">
+    <button class="reset-btn" id="new-game">New Game</button>
+  </div>
+</div>
+
+<script>
+const SUITS = [
+  { key:'S', symbol:'\u2660', color:'black' },
+  { key:'H', symbol:'\u2665', color:'red' },
+  { key:'D', symbol:'\u2666', color:'red' },
+  { key:'C', symbol:'\u2663', color:'black' }
+];
+const RANK_LABEL = ['', 'A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+let tableau, stock, waste, foundations, selection, moves, won;
+
+const tableauEl = document.getElementById('tableau');
+const foundationsEl = document.getElementById('foundations');
+const stockSlotEl = document.getElementById('stock-slot');
+const wasteSlotEl = document.getElementById('waste-slot');
+const movesEl = document.getElementById('moves');
+const stockCountEl = document.getElementById('stock-count');
+const statusEl = null; // reserved
+const winBanner = document.getElementById('win-banner');
+const winMovesEl = document.getElementById('win-moves');
+
+function buildDeck(){
+  const d = [];
+  for (const suit of SUITS){
+    for (let rank = 1; rank <= 13; rank++){
+      d.push({ rank, suit: suit.key, color: suit.color, symbol: suit.symbol, faceUp:false });
+    }
+  }
+  return d;
+}
+
+function shuffle(d){
+  for (let i = d.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i+1));
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+
+function newGame(){
+  const deck = shuffle(buildDeck());
+  tableau = [];
+  for (let c = 0; c < 7; c++){
+    const col = [];
+    for (let r = 0; r <= c; r++){
+      const card = deck.pop();
+      card.faceUp = (r === c);
+      col.push(card);
+    }
+    tableau.push(col);
+  }
+  stock = deck; // remaining 24, face down
+  waste = [];
+  foundations = { S:[], H:[], D:[], C:[] };
+  selection = null;
+  moves = 0;
+  won = false;
+  buildFoundationSlots();
+  render();
+}
+
+function buildFoundationSlots(){
+  foundationsEl.innerHTML = '';
+  SUITS.forEach(s => {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.dataset.suit = s.key;
+    slot.innerHTML = `<span class="placeholder">${s.symbol}</span>`;
+    slot.addEventListener('click', () => onFoundationClick(s.key));
+    foundationsEl.appendChild(slot);
+  });
+}
+
+// ---------- rules ----------
+function isRed(color){ return color === 'red'; }
+
+function canStackTableau(movingCard, destTopCard){
+  if (!destTopCard) return movingCard.rank === 13; // only Kings on empty columns
+  return destTopCard.rank === movingCard.rank + 1 && destTopCard.color !== movingCard.color;
+}
+
+function canStackFoundation(card, pile){
+  if (pile.length === 0) return card.rank === 1;
+  const top = pile[pile.length - 1];
+  return card.suit === top.suit && card.rank === top.rank + 1;
+}
+
+function isWin(){
+  return Object.values(foundations).every(p => p.length === 13);
+}
+
+// ---------- interactions ----------
+function onStockClick(){
+  if (won) return;
+  if (stock.length === 0){
+    if (waste.length === 0) return;
+    stock = waste.slice().reverse().map(c => ({ ...c, faceUp:false }));
+    waste = [];
+  } else {
+    const card = stock.pop();
+    card.faceUp = true;
+    waste.push(card);
+  }
+  selection = null;
+  moves++;
+  render();
+}
+
+function onWasteClick(){
+  if (won || waste.length === 0) return;
+  const idx = waste.length - 1;
+  if (selection && selection.source === 'waste'){
+    selection = null;
+  } else {
+    selection = { source:'waste', cardIndex: idx };
+  }
+  render();
+}
+
+function onWasteDoubleClick(){
+  if (won || waste.length === 0) return;
+  const card = waste[waste.length - 1];
+  for (const s of SUITS){
+    if (canStackFoundation(card, foundations[s.key])){
+      waste.pop();
+      foundations[s.key].push(card);
+      selection = null;
+      moves++;
+      render();
+      checkWin();
+      return;
+    }
+  }
+}
+
+function onTableauCardClick(colIndex, cardIndex){
+  if (won) return;
+  const col = tableau[colIndex];
+  const card = col[cardIndex];
+  if (!card.faceUp) return;
+
+  if (selection){
+    const moved = tryMoveSelectionTo({ type:'tableau', colIndex });
+    if (moved) return;
+  }
+  if (selection && selection.source === 'tableau' && selection.colIndex === colIndex && selection.cardIndex === cardIndex){
+    selection = null;
+  } else {
+    selection = { source:'tableau', colIndex, cardIndex };
+  }
+  render();
+}
+
+function onTableauCardDoubleClick(colIndex, cardIndex){
+  if (won) return;
+  const col = tableau[colIndex];
+  if (cardIndex !== col.length - 1) return; // only the top card can go to foundation
+  const card = col[cardIndex];
+  for (const s of SUITS){
+    if (canStackFoundation(card, foundations[s.key])){
+      col.pop();
+      foundations[s.key].push(card);
+      flipTopIfNeeded(colIndex);
+      selection = null;
+      moves++;
+      render();
+      checkWin();
+      return;
+    }
+  }
+}
+
+function onTableauColumnEmptyClick(colIndex){
+  if (won || !selection) return;
+  tryMoveSelectionTo({ type:'tableau', colIndex });
+}
+
+function onFoundationClick(suitKey){
+  if (won || !selection) return;
+  tryMoveSelectionTo({ type:'foundation', suitKey });
+}
+
+function getSelectedGroup(){
+  if (!selection) return null;
+  if (selection.source === 'waste'){
+    return [waste[waste.length - 1]];
+  }
+  const col = tableau[selection.colIndex];
+  return col.slice(selection.cardIndex);
+}
+
+function tryMoveSelectionTo(dest){
+  const group = getSelectedGroup();
+  if (!group || group.length === 0) return false;
+
+  if (dest.type === 'foundation'){
+    if (group.length !== 1) { selection = null; render(); return false; }
+    const card = group[0];
+    if (card.suit !== dest.suitKey || !canStackFoundation(card, foundations[dest.suitKey])){
+      selection = null; render(); return false;
+    }
+    removeSelectedFromSource();
+    foundations[dest.suitKey].push(card);
+    finishMove();
+    return true;
+  }
+
+  if (dest.type === 'tableau'){
+    const destCol = tableau[dest.colIndex];
+    if (selection.source === 'tableau' && selection.colIndex === dest.colIndex){
+      selection = null; render(); return false;
+    }
+    const destTop = destCol.length > 0 ? destCol[destCol.length - 1] : null;
+    if (!canStackTableau(group[0], destTop)){
+      selection = null; render(); return false;
+    }
+    removeSelectedFromSource();
+    destCol.push(...group);
+    finishMove();
+    return true;
+  }
+  return false;
+}
+
+function removeSelectedFromSource(){
+  if (selection.source === 'waste'){
+    waste.pop();
+  } else {
+    const col = tableau[selection.colIndex];
+    col.splice(selection.cardIndex);
+    flipTopIfNeeded(selection.colIndex);
+  }
+}
+
+function flipTopIfNeeded(colIndex){
+  const col = tableau[colIndex];
+  if (col.length > 0 && !col[col.length - 1].faceUp){
+    col[col.length - 1].faceUp = true;
+  }
+}
+
+function finishMove(){
+  selection = null;
+  moves++;
+  render();
+  checkWin();
+}
+
+function checkWin(){
+  if (isWin()){
+    won = true;
+    winMovesEl.textContent = moves;
+    winBanner.classList.add('show');
+  }
+}
+
+document.getElementById('new-game').addEventListener('click', () => {
+  winBanner.classList.remove('show');
+  newGame();
+});
+
+// ---------- rendering ----------
+function cardFace(card){
+  return `<div>${RANK_LABEL[card.rank]}</div><div class="suit">${card.symbol}</div>`;
+}
+
+function makeCardEl(card, isSelected){
+  const el = document.createElement('div');
+  el.className = 'card ' + (card.faceUp ? card.color : 'facedown') + (isSelected ? ' selected' : '');
+  if (card.faceUp) el.innerHTML = cardFace(card);
+  return el;
+}
+
+function render(){
+  movesEl.textContent = moves;
+  stockCountEl.textContent = stock.length;
+
+  // stock
+  stockSlotEl.querySelectorAll('.card').forEach(e => e.remove());
+  if (stock.length > 0){
+    const back = document.createElement('div');
+    back.className = 'card facedown';
+    stockSlotEl.appendChild(back);
+  }
+  stockSlotEl.onclick = onStockClick;
+
+  // waste
+  wasteSlotEl.querySelectorAll('.card').forEach(e => e.remove());
+  if (waste.length > 0){
+    const top = waste[waste.length - 1];
+    const isSel = selection && selection.source === 'waste';
+    const el = makeCardEl(top, isSel);
+    el.addEventListener('click', (e) => { e.stopPropagation(); onWasteClick(); });
+    el.addEventListener('dblclick', (e) => { e.stopPropagation(); onWasteDoubleClick(); });
+    wasteSlotEl.appendChild(el);
+  }
+  wasteSlotEl.onclick = () => {};
+
+  // foundations
+  SUITS.forEach(s => {
+    const slot = foundationsEl.querySelector(`[data-suit="${s.key}"]`);
+    slot.querySelectorAll('.card').forEach(e => e.remove());
+    const pile = foundations[s.key];
+    if (pile.length > 0){
+      const top = pile[pile.length - 1];
+      slot.appendChild(makeCardEl(top, false));
+    }
+  });
+
+  // tableau
+  tableauEl.innerHTML = '';
+  tableau.forEach((col, colIndex) => {
+    const colEl = document.createElement('div');
+    colEl.className = 'column';
+    if (col.length === 0){
+      const empty = document.createElement('div');
+      empty.className = 'empty-slot';
+      empty.addEventListener('click', () => onTableauColumnEmptyClick(colIndex));
+      colEl.appendChild(empty);
+    } else {
+      const OFFSET = 22;
+      col.forEach((card, cardIndex) => {
+        const isSel = selection && selection.source === 'tableau' &&
+          selection.colIndex === colIndex && cardIndex >= selection.cardIndex;
+        const el = makeCardEl(card, isSel);
+        el.style.top = (cardIndex * OFFSET) + 'px';
+        el.style.zIndex = cardIndex;
+        if (card.faceUp){
+          el.addEventListener('click', (e) => { e.stopPropagation(); onTableauCardClick(colIndex, cardIndex); });
+          el.addEventListener('dblclick', (e) => { e.stopPropagation(); onTableauCardDoubleClick(colIndex, cardIndex); });
+        } else {
+          el.addEventListener('click', (e) => { e.stopPropagation(); });
+        }
+        colEl.appendChild(el);
+      });
+      colEl.style.minHeight = (78 + (col.length - 1) * OFFSET) + 'px';
+    }
+    tableauEl.appendChild(colEl);
+  });
+}
+
+newGame();
+</script>
+</body>
+</html>
